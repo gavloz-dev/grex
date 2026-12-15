@@ -23,6 +23,30 @@ use rstest::rstest;
 use std::io::Write;
 use tempfile::NamedTempFile;
 
+#[test]
+fn shared_suffix_does_not_leave_a_nested_non_capturing_group() {
+    let examples = ["bingbot", "googlebot", "yandexbot"];
+    let pattern = RegExpBuilder::from(&examples)
+        .with_case_insensitive_matching()
+        .without_anchors()
+        .build();
+
+    assert!(pattern.ends_with(")bot"), "{pattern}");
+    assert_eq!(pattern.matches("(?:").count(), 1, "{pattern}");
+    let regex = Regex::new(&pattern).unwrap();
+    assert!(examples.iter().all(|example| regex.is_match(example)));
+    assert!(!regex.is_match("examplebot"));
+    assert!(!regex.is_match("google"));
+}
+
+#[test]
+fn shared_suffix_preserves_explicit_capture_groups() {
+    let pattern = RegExpBuilder::from(&["bingbot", "googlebot", "yandexbot"])
+        .with_capturing_groups()
+        .build();
+    assert_eq!(pattern, "^((google|bing)|yandex)bot$");
+}
+
 mod no_conversion {
     use super::*;
 
