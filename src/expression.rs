@@ -196,18 +196,23 @@ impl<'a> Expression<'a> {
 
     pub(crate) fn remove_substring(&mut self, substring: &Substring, length: usize) {
         match self {
-            Expression::Concatenation(expr1, expr2, _, _, _) => match substring {
-                Substring::Prefix => {
-                    if let Expression::Literal(_, _, _) = **expr1 {
-                        expr1.remove_substring(substring, length)
+            Expression::Concatenation(expr1, expr2, capture_groups, _, _) => {
+                let (edge, rest) = match substring {
+                    Substring::Prefix => (expr1, expr2),
+                    Substring::Suffix => (expr2, expr1),
+                };
+                if let Expression::Literal(_, _, _) = **edge {
+                    edge.remove_substring(substring, length);
+                    // An empty edge can hide an alternation from flatten_alternations.
+                    // Keep the original grouping when captures were requested.
+                    if !*capture_groups
+                        && edge.is_empty()
+                        && matches!(&**rest, Expression::Alternation(..))
+                    {
+                        *self = (**rest).clone();
                     }
                 }
-                Substring::Suffix => {
-                    if let Expression::Literal(_, _, _) = **expr2 {
-                        expr2.remove_substring(substring, length)
-                    }
-                }
-            },
+            }
             Expression::Literal(cluster, _, _) => match substring {
                 Substring::Prefix => {
                     cluster.graphemes_mut().drain(..length);
